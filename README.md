@@ -1,9 +1,21 @@
 # همراه | Hamrah
-Android application for Samsung Galaxy M33 (Android/Kotlin + Jetpack Compose).
+Android app for Samsung Galaxy M33 (Kotlin + Jetpack Compose).
+
+## Current offline AI integration
+The app now integrates Google's LiteRT-LM Android runtime. The model is selected by the user and copied into app-private storage; it is not bundled in the APK.
+
+### Prepare a model
+1. Download the Qwen3 0.6B LiteRT-LM model file from [litert-community/Qwen3-0.6B on Hugging Face](https://huggingface.co/litert-community/Qwen3-0.6B).
+2. On the phone, open the app and tap **انتخاب فایل مدل آفلاین**.
+3. Select the downloaded `.litertlm` file. The app copies it to its private storage and initializes the local engine.
+4. Once the status says the offline engine is ready, send a message. The first model load can take several seconds.
+
+The model file is large (hundreds of MB); make sure the phone has enough free storage. The first download requires internet, but inference after the model is installed is on-device.
 
 ## Build
-GitHub Actions runs on every push to main and can also be started manually from Actions.
-The debug APK is uploaded as the artifact `hamrah-debug-apk`.
+GitHub Actions builds a debug APK on pushes and manual runs. The artifact is named `hamrah-debug-apk`.
 
-## Current milestone
-This initial commit provides the Android project scaffold and Persian chat interface. It is not yet the complete product: the on-device GGUF/llama.cpp inference engine, Room-backed chat persistence, explicit memory controls, private mode, and data deletion flow still need implementation and device testing.
+## Notes
+- This is an initial runtime integration, not yet a fully production-tested assistant.
+- The selected model's Persian response quality and speed must be tested on the Galaxy M33.
+- Chat history persistence, model download progress/resume, model deletion controls, and memory settings remain future work.
