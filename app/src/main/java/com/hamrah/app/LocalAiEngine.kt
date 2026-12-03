@@ -43,7 +43,7 @@ class LocalAiEngine(context: Context) {
 
     suspend fun reply(prompt: String, onText: (String) -> Unit) = withContext(Dispatchers.IO) {
         val active = conversation ?: error("ابتدا باید مدل هوش مصنوعی را بارگذاری کنی.")
-        active.sendMessageAsync(prompt).collect { piece -> onText(piece) }
+        active.sendMessageAsync(prompt).collect { piece -> onText(piece.toString()) }
     }
 
     fun close() {
