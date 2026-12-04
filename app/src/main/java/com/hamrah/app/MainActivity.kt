@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity() {
         var ready by remember { mutableStateOf(false) }
         var busy by remember { mutableStateOf(false) }
         var showModels by remember { mutableStateOf(!localAi.hasInstalledModel()) }
-        var voiceReady by remember { mutableStateOf(voiceEngine.hasVoicePack()) }
+        var voiceReady by remember { mutableStateOf(false) }
         var recording by remember { mutableStateOf(false) }
         val stopRecording = remember { AtomicBoolean(false) }
         val preferences = remember { getSharedPreferences("hamrah_model_settings", MODE_PRIVATE) }
@@ -123,6 +123,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             if (voiceEngine.hasVoicePack()) {
+                busy = true
                 try {
                     status = "بسته صوتی قبلی پیدا شد؛ در حال آماده‌سازی موتورهای فارسی..."
                     voiceEngine.load()
@@ -131,6 +132,8 @@ class MainActivity : ComponentActivity() {
                 } catch (error: Throwable) {
                     voiceReady = false
                     status = "بسته صوتی ذخیره‌شده بارگذاری نشد: ${error.message ?: "خطای ناشناخته"}"
+                } finally {
+                    busy = false
                 }
             }
         }
