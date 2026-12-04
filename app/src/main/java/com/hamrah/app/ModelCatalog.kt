@@ -35,11 +35,11 @@ object ModelCatalog {
         ModelTier(
             id = "powerful",
             title = "قدرتمند",
-            subtitle = "حدود ۵ گیگابایت",
+            subtitle = "حدود ۵٫۰۳ گیگابایت",
             modelName = "Qwen3-8B Q4_K_M",
-            downloadBytes = 5_000_000_000L,
-            downloadUrl = "https://huggingface.co/bartowski/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf",
-            description = "برای گوشی‌های پرقدرت؛ نیازمند RAM و فضای ذخیره‌سازی زیاد"
+            downloadBytes = 5_030_000_000L,
+            downloadUrl = "https://huggingface.co/bartowski/Qwen_Qwen3-8B-GGUF/resolve/main/Qwen_Qwen3-8B-Q4_K_M.gguf",
+            description = "برای گوشی‌های بسیار پرقدرت؛ نیازمند RAM و فضای ذخیره‌سازی زیاد"
         )
     )
 }
