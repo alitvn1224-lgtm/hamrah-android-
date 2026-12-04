@@ -2,17 +2,29 @@
 
 Android offline AI assistant. The app's Android minimum SDK is **26 (Android 8.0)**.
 
+## First-run model selection and download
+
+The first-run screen offers three selectable language-model sizes. The user downloads only the selected GGUF model; the APK does not contain multi-gigabyte model weights.
+
+| Profile | Model | Approximate model download |
+|---|---|---:|
+| Economy | Qwen3-0.6B Q4_K_M | 484 MB |
+| Balanced (recommended) | Qwen3-1.7B Q4_K_M | 1.28 GB |
+| Powerful | Qwen3-8B Q4_K_M | 5.03 GB |
+
+Downloads are streamed to a temporary file, progress is displayed, and the previous model is retained until the new download completes. The app then loads the selected model through the local llama.cpp JNI engine. A user may also import a GGUF file manually.
+
+**Important current scope:** these selectable downloads are language models for text chat. Offline Persian speech recognition and offline Persian text-to-speech are not yet integrated; they are separate development steps and will add their own downloadable assets.
+
 ## Offline GGUF engine
 
 The feature/llama-cpp-api26-engine branch replaces the LiteRT-LM runtime with a JNI integration of [llama.cpp](https://github.com/ggml-org/llama.cpp). The native source is pinned to commit `59b716523f1ba73be12a9f0f51eb4c072b7fa523` in the CI workflow.
 
-1. For lower-memory devices, use [Qwen3-0.6B Q4_K_M (about 484 MB)](https://huggingface.co/tensorblock/Qwen_Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf).
-2. For stronger devices, use [Qwen3-1.7B Q4_K_M (about 1.28 GB)](https://huggingface.co/tensorblock/Qwen_Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf).
-3. Open Hamrah and select the `.gguf` file.
-4. The app copies it into private storage and loads it with the CPU backend.
-5. Send messages after the status indicates that the model is ready.
+- Lower-memory devices: [Qwen3-0.6B Q4_K_M](https://huggingface.co/tensorblock/Qwen_Qwen3-0.6B-GGUF)
+- Mid-range devices: [Qwen3-1.7B Q4_K_M](https://huggingface.co/tensorblock/Qwen_Qwen3-1.7B-GGUF)
+- High-memory devices: [Qwen3-8B Q4_K_M](https://huggingface.co/bartowski/Qwen_Qwen3-8B-GGUF)
 
-The initial native integration uses a 2,048-token context and CPU inference. It is a first compatibility build, not a guarantee that every Android 8 device has enough RAM or CPU capability for a given model. Model size, available memory, ABI, and processor performance determine whether inference is practical. The app does not bundle model weights in the APK.
+The initial native integration uses a 2,048-token context and CPU inference. This is a compatibility prototype, not a guarantee that every Android 8 device has enough RAM or CPU capability for a given model. In particular, the 8B model is unsuitable for many phones, including some devices with 8 GB RAM once Android and other apps are using memory. Model size, available memory, ABI, and processor performance determine whether inference is practical.
 
 ## Build
 
@@ -22,5 +34,6 @@ GitHub Actions fetches the pinned llama.cpp source, installs Android NDK 27.2.12
 
 - Android manifest minimum SDK: 26.
 - Native GGUF inference integration: implemented on the feature branch.
-- CI compilation and APK packaging: pending.
+- First-run model tier selection and in-app download: implemented on the feature branch; CI and runtime download testing pending.
+- Offline Persian speech recognition and text-to-speech: not yet implemented.
 - Physical-device testing, memory profiling, model-quality evaluation in Persian, and Android 8 device testing: pending.
