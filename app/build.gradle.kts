@@ -10,8 +10,8 @@ android {
         applicationId = "com.hamrah.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.3.0-voice"
+        versionCode = 3
+        versionName = "0.3.1-voice"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
     ndkVersion = "27.2.12479018"
