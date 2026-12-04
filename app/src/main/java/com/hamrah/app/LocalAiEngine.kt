@@ -4,6 +4,8 @@ import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 
 class LocalAiEngine(context: Context) {
     private val modelDirectory = File(context.filesDir, "models").apply { mkdirs() }
@@ -15,13 +17,68 @@ class LocalAiEngine(context: Context) {
         try {
             source.use { input -> temporary.outputStream().use { output -> input.copyTo(output) } }
             check(temporary.length() > 0L) { "فایل مدل خالی است." }
-            if (target.exists()) check(target.delete()) { "جایگزینی مدل قبلی ممکن نشد." }
-            check(temporary.renameTo(target)) { "ذخیره فایل مدل ممکن نشد." }
+            replaceModelFile(temporary, target)
             target
         } catch (error: Throwable) {
             temporary.delete()
             throw error
         }
+    }
+
+    suspend fun downloadModel(
+        tier: ModelTier,
+        onProgress: (downloaded: Long, total: Long) -> Unit
+    ) = withContext(Dispatchers.IO) {
+        val target = File(modelDirectory, "hamrah-model.gguf")
+        val temporary = File(modelDirectory, "hamrah-model.gguf.part")
+        val connection = (URL(tier.downloadUrl).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 30_000
+            readTimeout = 60_000
+            instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "Hamrah-Android")
+        }
+        try {
+            connection.connect()
+            check(connection.responseCode in 200..299) {
+                "دریافت مدل ناموفق بود؛ کد سرور: ${connection.responseCode}"
+            }
+            val total = connection.contentLengthLong
+            var downloaded = 0L
+            connection.inputStream.use { input ->
+                temporary.outputStream().buffered().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                        downloaded += count
+                        onProgress(downloaded, total)
+                    }
+                    output.flush()
+                }
+            }
+            check(downloaded > 1_000_000L) { "فایل دریافتی معتبر یا کامل به نظر نمی‌رسد." }
+            if (total > 0L) check(downloaded == total) { "دانلود کامل نشد؛ دوباره تلاش کن." }
+            replaceModelFile(temporary, target)
+            target
+        } catch (error: Throwable) {
+            temporary.delete()
+            throw error
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun replaceModelFile(temporary: File, target: File) {
+        close()
+        val backup = File(modelDirectory, "hamrah-model.gguf.old")
+        if (backup.exists()) backup.delete()
+        if (target.exists()) check(target.renameTo(backup)) { "نگهداری مدل قبلی ممکن نشد." }
+        if (!temporary.renameTo(target)) {
+            if (backup.exists()) backup.renameTo(target)
+            error("ذخیره مدل جدید ممکن نشد.")
+        }
+        backup.delete()
     }
 
     suspend fun loadModel(): Boolean = withContext(Dispatchers.IO) {
