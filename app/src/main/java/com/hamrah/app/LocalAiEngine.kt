@@ -39,14 +39,24 @@ class LocalAiEngine(context: Context) {
         }
         val connection = (URL(tier.downloadUrl).openConnection() as HttpURLConnection).apply {
             connectTimeout = 30_000
-            readTimeout = 60_000
+            readTimeout = 90_000
             instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "Hamrah-Android")
+            setRequestProperty("User-Agent", "Hamrah-Android/0.3")
+            setRequestProperty("Accept", "application/octet-stream")
         }
         try {
             connection.connect()
-            check(connection.responseCode in 200..299) {
-                "دریافت مدل ناموفق بود؛ کد سرور: ${connection.responseCode}"
+            val responseCode = connection.responseCode
+            if (responseCode !in 200..299) {
+                val responseText = runCatching {
+                    (connection.errorStream ?: connection.inputStream)
+                        .bufferedReader()
+                        .use { it.readText().take(500) }
+                }.getOrDefault("بدون توضیح از سرور")
+                error(
+                    "دریافت مدل ناموفق بود؛ HTTP $responseCode. " +
+                        "آدرس نهایی: ${connection.url}. پاسخ سرور: $responseText"
+                )
             }
             val total = connection.contentLengthLong
             var downloaded = 0L
