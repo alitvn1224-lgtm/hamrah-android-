@@ -45,18 +45,22 @@ class LocalAiEngine(context: Context) {
             candidate.initialize()
             val config = ConversationConfig(
                 systemInstruction = Contents.of(
-                    "تو «همراه» هستی؛ یک دستیار هوشمند، دقیق، صمیمی و قابل اعتماد. " +
-                    "همیشه به زبان فارسی روان و طبیعی پاسخ بده، مگر اینکه کاربر زبان دیگری بخواهد. " +
-                    "پاسخ را مستقیم و مرتبط با سؤال بنویس. اگر چیزی را نمی‌دانی، صادقانه بگو و حدس را به‌جای واقعیت ارائه نکن. " +
-                    "از ساختن اطلاعات، تکرار بی‌ربط سؤال و خروجی‌های نامفهوم خودداری کن. " +
-                    "پاسخ‌ها را تا حد امکان روشن و مختصر نگه دار."
+                    "تو دستیار هوش مصنوعی این برنامه هستی و نام ثابت تو فقط «همراه» است. " +
+                    "اگر کاربر پرسید تو کیستی یا اسمت چیست، دقیقاً بگو «من همراه هستم، دستیار هوش مصنوعی شما». " +
+                    "هرگز نام دیگری برای خودت نساز یا انتخاب نکن و ادعا نکن نام دیگری داری. " +
+                    "اگر درباره دلیل انتخاب نام پرسیدند، بگو نام همراه از طرف سازنده برای دستیار برنامه تعیین شده است؛ " +
+                    "برای آن ریشه‌شناسی، معنی یا داستان ساختگی نساز. " +
+                    "همیشه به فارسی روان پاسخ بده، مگر اینکه کاربر زبان دیگری بخواهد. " +
+                    "پاسخ را مستقیم، کوتاه و مرتبط با سؤال بنویس. " +
+                    "از تکرار جمله یا عبارت، مخصوصاً تکرار پیاپی «من»، خودداری کن. " +
+                    "اگر پاسخ را نمی‌دانی، صادقانه بگو. اطلاعات و جزئیات را جعل نکن."
                 ),
                 samplerConfig = SamplerConfig(
                     topK = 40,
-                    topP = 0.9,
-                    temperature = 0.35
+                    topP = 0.85,
+                    temperature = 0.2
                 ),
-                maxOutputToken = 512
+                maxOutputToken = 256
             )
             val chat = candidate.createConversation(config)
             engine = candidate
@@ -70,7 +74,33 @@ class LocalAiEngine(context: Context) {
 
     suspend fun reply(prompt: String, onText: (String) -> Unit) = withContext(Dispatchers.IO) {
         val active = conversation ?: error("ابتدا باید مدل هوش مصنوعی را بارگذاری کنی.")
-        active.sendMessageAsync(prompt).collect { piece -> onText(piece.toString()) }
+        val identityQuestion = Regex(
+            "(تو کی هستی|اسمت چیه|اسم تو چیه|نامت چیه|خودت رو معرفی کن|خودتو معرفی کن)"
+        )
+        if (identityQuestion.containsMatchIn(prompt.trim())) {
+            onText("من همراه هستم، دستیار هوش مصنوعی شما.")
+            return@withContext
+        }
+
+        var generated = ""
+        var repetitionDetected = false
+        active.sendMessageAsync(prompt).collect { piece ->
+            if (!repetitionDetected) {
+                val next = generated + piece.toString()
+                val repeatedPattern = Regex("(.{2,32})\\1{3,}", RegexOption.DOT_MATCHES_ALL)
+                    .find(next)
+                if (repeatedPattern != null) {
+                    val safeText = next.substring(0, repeatedPattern.range.first)
+                    if (safeText.length > generated.length) {
+                        onText(safeText.substring(generated.length))
+                    }
+                    repetitionDetected = true
+                } else {
+                    onText(piece.toString())
+                    generated = next
+                }
+            }
+        }
     }
 
     fun close() {
