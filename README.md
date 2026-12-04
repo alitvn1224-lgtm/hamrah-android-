@@ -6,8 +6,9 @@ Android offline AI assistant. The app's Android minimum SDK is **26 (Android 8.0
 
 The feature/llama-cpp-api26-engine branch replaces the LiteRT-LM runtime with a JNI integration of [llama.cpp](https://github.com/ggml-org/llama.cpp). The native source is pinned to commit 59b716523f1ba73be12a9f0f51eb4c072b7fa523 in the CI workflow.
 
-1. Download a **Qwen3 Instruct GGUF** model quantized for your device's available memory.
-2. Open Hamrah and select the .gguf file.
+1. For lower-memory devices, use [Qwen3-0.6B Q4_K_M (about 484 MB)](https://huggingface.co/tensorblock/Qwen_Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf).
+2. For stronger devices, use [Qwen3-1.7B Q4_K_M (about 1.28 GB)](https://huggingface.co/tensorblock/Qwen_Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf).
+3. Open Hamrah and select the .gguf file.
 3. The app copies it into private storage and loads it with the CPU backend.
 4. Send messages after the status indicates that the model is ready.
 
