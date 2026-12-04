@@ -1,19 +1,13 @@
 package com.hamrah.app
 
-internal class NativeLlama {
-    external fun loadModel(path: String): Boolean
-    external fun generate(prompt: String): String
-    external fun unload()
-
-    companion object {
-        init { System.loadLibrary("hamrah-llama") }
-    }
-}
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
 
 class LocalAiEngine(context: Context) {
     private val modelDirectory = File(context.filesDir, "models").apply { mkdirs() }
     private var native: NativeLlama? = null
-    private var modelFile: File? = null
 
     suspend fun installModel(source: java.io.InputStream) = withContext(Dispatchers.IO) {
         val target = File(modelDirectory, "hamrah-model.gguf")
@@ -38,7 +32,6 @@ class LocalAiEngine(context: Context) {
         try {
             check(bridge.loadModel(selected.absolutePath)) { "بارگذاری مدل ناموفق بود." }
             native = bridge
-            modelFile = selected
             true
         } catch (error: Throwable) {
             bridge.unload()
@@ -63,6 +56,5 @@ class LocalAiEngine(context: Context) {
     fun close() {
         native?.unload()
         native = null
-        modelFile = null
     }
 }
