@@ -81,6 +81,8 @@ class LocalAiEngine(context: Context) {
         backup.delete()
     }
 
+    fun hasInstalledModel(): Boolean = File(modelDirectory, "hamrah-model.gguf").let { it.exists() && it.length() > 0L }
+
     suspend fun loadModel(): Boolean = withContext(Dispatchers.IO) {
         close()
         val selected = File(modelDirectory, "hamrah-model.gguf")
