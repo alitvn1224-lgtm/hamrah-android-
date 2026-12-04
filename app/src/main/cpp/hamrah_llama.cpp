@@ -77,7 +77,7 @@ Java_com_hamrah_app_NativeLlama_generate(JNIEnv * env, jobject, jstring input) {
     env->ReleaseStringUTFChars(input, user);
 
     int32_t needed = -llama_tokenize(g_vocab, prompt.c_str(), (int32_t)prompt.size(), nullptr, 0, true, true);
-    if (needed <= 0 || needed > 4096) { throw_java(env, "متن ورودی بیش از حد طولانی است."); return nullptr; }
+    if (needed <= 0 || needed > 500) { throw_java(env, "متن ورودی بیش از حد طولانی است."); return nullptr; }
     std::vector<llama_token> tokens((size_t)needed);
     int32_t count = llama_tokenize(g_vocab, prompt.c_str(), (int32_t)prompt.size(), tokens.data(), needed, true, true);
     if (count < 0) { throw_java(env, "تبدیل متن به توکن ناموفق بود."); return nullptr; }
