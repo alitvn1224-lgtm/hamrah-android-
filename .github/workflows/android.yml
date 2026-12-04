@@ -4,6 +4,7 @@ on:
     branches:
       - main
       - feature/litertlm-offline-engine
+      - feature/llama-cpp-api26-engine
   pull_request:
     branches: [ main ]
   workflow_dispatch:
@@ -15,6 +16,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
       - name: Fetch pinned llama.cpp source
         run: |
           git clone --filter=blob:none https://github.com/ggml-org/llama.cpp.git third_party/llama.cpp
