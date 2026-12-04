@@ -14,7 +14,7 @@ The first-run screen offers three selectable language-model sizes. The user down
 
 Downloads are streamed to a temporary file, progress is displayed, and the previous model is retained until the new download completes. The app then loads the selected model through the local llama.cpp JNI engine. A user may also import a GGUF file manually.
 
-**Important current scope:** these selectable downloads are language models for text chat. Offline Persian speech recognition and offline Persian text-to-speech are not yet integrated; they are separate development steps and will add their own downloadable assets.
+**Voice pack:** a separate first-run download provides offline Persian speech recognition (Shenava Rizeh via sherpa-onnx) and Persian speech synthesis (Piper `fa_IR-gyro-medium`). Voice assets are stored in app-private storage and are not bundled in the initial APK. The microphone flow is push-to-talk: record, transcribe locally, generate a Qwen answer locally, then play the answer with the local Persian voice. No cloud speech API is used.
 
 ## Offline GGUF engine
 
@@ -28,7 +28,7 @@ The initial native integration uses a 2,048-token context and CPU inference. Thi
 
 ## Build
 
-GitHub Actions fetches the pinned llama.cpp source, installs Android NDK 27.2.12479018 and CMake 3.22.1, then builds the APK for arm64-v8a, armeabi-v7a, and x86_64.
+GitHub Actions fetches the pinned llama.cpp source and the Sherpa-ONNX Android AAR, installs Android NDK 27.2.12479018 and CMake 3.22.1, then builds the APK for arm64-v8a, armeabi-v7a, and x86_64.
 
 ## Validation status
 
