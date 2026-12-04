@@ -122,6 +122,17 @@ class MainActivity : ComponentActivity() {
                     busy = false
                 }
             }
+            if (voiceEngine.hasVoicePack()) {
+                try {
+                    status = "بسته صوتی قبلی پیدا شد؛ در حال آماده‌سازی موتورهای فارسی..."
+                    voiceEngine.load()
+                    voiceReady = true
+                    status = if (ready) "همراه و مکالمه صوتی آفلاین آماده‌اند." else "موتور صوتی آماده است؛ ابتدا مدل گفت‌وگو را نصب کن."
+                } catch (error: Throwable) {
+                    voiceReady = false
+                    status = "بسته صوتی ذخیره‌شده بارگذاری نشد: ${error.message ?: "خطای ناشناخته"}"
+                }
+            }
         }
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) {
