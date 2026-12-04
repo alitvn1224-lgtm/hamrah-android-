@@ -33,7 +33,7 @@ jobs:
         run: |
           mkdir -p app/libs
           curl --fail --location --retry 3 --retry-delay 2 \
-            "https://huggingface.co/csukuangfj/sherpa-onnx-libs/resolve/main/android/aar/sherpa-onnx-1.12.21.aar" \
+            "https://huggingface.co/csukuangfj/sherpa-onnx-libs/resolve/main/android/aar/1.12.21/sherpa-onnx-static-link-onnxruntime-1.12.21.aar" \
             --output app/libs/sherpa-onnx.aar
           test -s app/libs/sherpa-onnx.aar
       - name: Set up JDK 17
