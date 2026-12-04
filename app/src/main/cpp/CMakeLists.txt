@@ -15,12 +15,12 @@ set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
 set(GGML_LLAMAFILE OFF CACHE BOOL "" FORCE)
 set(BUILD_SHARED_LIBS ON CACHE BOOL "" FORCE)
 
-if(NOT EXISTS "${CMAKE_CURRENT_LIST_DIR}/../../../../../../third_party/llama.cpp/CMakeLists.txt")
+if(NOT EXISTS "${CMAKE_CURRENT_LIST_DIR}/../../../../third_party/llama.cpp/CMakeLists.txt")
     message(FATAL_ERROR "llama.cpp source missing. The Android workflow must fetch third_party/llama.cpp first.")
 endif()
-add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/../../../../../../third_party/llama.cpp llama-build)
+add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/../../../../third_party/llama.cpp llama-build)
 
 add_library(hamrah-llama SHARED hamrah_llama.cpp)
 target_include_directories(hamrah-llama PRIVATE
-    ${CMAKE_CURRENT_LIST_DIR}/../../../../../../third_party/llama.cpp/include)
+    ${CMAKE_CURRENT_LIST_DIR}/../../../../third_party/llama.cpp/include)
 target_link_libraries(hamrah-llama PRIVATE llama android log)
