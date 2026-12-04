@@ -253,7 +253,12 @@ class VoiceConversationEngine(context: Context) {
         try {
             track.write(pcm, 0, pcm.size, AudioTrack.WRITE_BLOCKING)
             track.play()
-            while (track.playState == AudioTrack.PLAYSTATE_PLAYING) Thread.sleep(40)
+            while (
+                track.playState == AudioTrack.PLAYSTATE_PLAYING &&
+                track.playbackHeadPosition < pcm.size
+            ) {
+                Thread.sleep(40)
+            }
         } finally {
             runCatching { track.stop() }
             track.release()
