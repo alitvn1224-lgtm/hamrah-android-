@@ -193,7 +193,12 @@ class VoiceConversationEngine(context: Context) {
                 audio.startRecording()
                 while (!shouldStop()) {
                     val count = audio.read(buffer, 0, buffer.size)
-                    if (count > 0) for (i in 0 until count) captured.add(buffer[i] / 32768.0f)
+                    if (count > 0) {
+                        for (i in 0 until count) captured.add(buffer[i] / 32768.0f)
+                        check(captured.size <= sampleRate * 120) { "ضبط به سقف دو دقیقه رسید؛ دوباره شروع کن." }
+                    } else if (count < 0) {
+                        error("خواندن میکروفون متوقف شد.")
+                    }
                 }
             } finally {
                 runCatching { audio.stop() }
@@ -250,7 +255,7 @@ class VoiceConversationEngine(context: Context) {
             track.play()
             while (track.playState == AudioTrack.PLAYSTATE_PLAYING) Thread.sleep(40)
         } finally {
-            track.stop()
+            runCatching { track.stop() }
             track.release()
         }
     }
