@@ -73,7 +73,7 @@ Java_com_hamrah_app_NativeLlama_generate(JNIEnv * env, jobject, jstring input) {
     std::string prompt =
         "<|im_start|>system\nتو دستیار فارسی‌زبان «همراه» هستی. پاسخ‌ها را دقیق، طبیعی و مختصر بده. "
         "اطلاعات و هویت ساختگی نساز. از تکرار کلمه و جمله خودداری کن. اگر مطمئن نیستی، صادقانه بگو. <|im_end|>\n"
-        "<|im_start|>user\n" + std::string(user) + "<|im_end|>\n<|im_start|>assistant\n";
+        "<|im_start|>user\n" + std::string(user) + "<|im_end|>\n<|im_start|>assistant /no_think\n";
     env->ReleaseStringUTFChars(input, user);
 
     int32_t needed = -llama_tokenize(g_vocab, prompt.c_str(), (int32_t)prompt.size(), nullptr, 0, true, true);
