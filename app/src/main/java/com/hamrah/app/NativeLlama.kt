@@ -1,7 +1,12 @@
 package com.hamrah.app
 
-import android.content.Context
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.io.File
+/** JNI bridge to the llama.cpp GGUF runtime. */
+internal class NativeLlama {
+    external fun loadModel(path: String): Boolean
+    external fun generate(prompt: String): String
+    external fun unload()
 
+    companion object {
+        init { System.loadLibrary("hamrah-llama") }
+    }
+}
