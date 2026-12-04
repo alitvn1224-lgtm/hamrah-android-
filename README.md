@@ -1,21 +1,25 @@
 # همراه | Hamrah
-Android app for Samsung Galaxy M33 (Kotlin + Jetpack Compose).
 
-## Current offline AI integration
-The app integrates Google's LiteRT-LM Android runtime. The user selects a compatible `.litertlm` model file and the app copies it into app-private storage; the model is not bundled in the APK.
+Android offline AI assistant. The app's Android minimum SDK is **26 (Android 8.0)**.
 
-### Prepare the model
-1. Download **Gemma3-1B-IT INT4** in `.litertlm` format from the [LiteRT Community model repository](https://huggingface.co/litert-community/Gemma3-1B-IT).
-2. Open Hamrah and tap **انتخاب فایل مدل آفلاین**.
-3. Select the downloaded `.litertlm` file. The app copies it to private storage and initializes the local engine.
-4. When the status says **موتور آفلاین آماده است**, send a message.
+## Offline GGUF engine
 
-The app configures a Persian-first assistant instruction and conservative sampling settings. These settings guide the model's output but cannot guarantee fluent Persian if the selected model itself has limited Persian capability.
+The feature/llama-cpp-api26-engine branch replaces the LiteRT-LM runtime with a JNI integration of [llama.cpp](https://github.com/ggml-org/llama.cpp). The native source is pinned to commit 59b716523f1ba73be12a9f0f51eb4c072b7fa523 in the CI workflow.
+
+1. Download a **Qwen3 Instruct GGUF** model quantized for your device's available memory.
+2. Open Hamrah and select the .gguf file.
+3. The app copies it into private storage and loads it with the CPU backend.
+4. Send messages after the status indicates that the model is ready.
+
+The initial native integration uses a 2,048-token context and CPU inference. It is a first compatibility build, not a guarantee that every Android 8 device has enough RAM or CPU capability for a given model. Model size, available memory, ABI, and processor performance determine whether inference is practical. The app does not bundle model weights in the APK.
 
 ## Build
-GitHub Actions builds a debug APK on pushes and manual runs. The artifact is named `hamrah-debug-apk`.
 
-## Notes
-- This is an initial LiteRT-LM integration and still needs real-device testing on the Galaxy M33.
-- Model load time and response speed depend on device memory, thermals, and runtime backend.
-- Chat history persistence, model download progress/resume, model deletion controls, and voice input/output remain future work.
+GitHub Actions fetches the pinned llama.cpp source, installs Android NDK 27.2.12479018 and CMake 3.22.1, then builds the APK for arm64-v8a, armeabi-v7a, and x86_64.
+
+## Validation status
+
+- Android manifest minimum SDK: 26.
+- Native GGUF inference integration: implemented on the feature branch.
+- CI compilation and APK packaging: pending.
+- Physical-device testing, memory profiling, model-quality evaluation in Persian, and Android 8 device testing: pending.
