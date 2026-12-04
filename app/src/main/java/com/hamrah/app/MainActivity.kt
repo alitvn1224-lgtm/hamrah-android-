@@ -43,12 +43,32 @@ class MainActivity : ComponentActivity() {
         var status by remember { mutableStateOf("برای شروع، یکی از بسته‌های هوش مصنوعی را انتخاب و دانلود کن.") }
         var ready by remember { mutableStateOf(false) }
         var busy by remember { mutableStateOf(false) }
-        var showModels by remember { mutableStateOf(true) }
-        var selectedTier by remember { mutableStateOf(ModelCatalog.tiers[1]) }
+        var showModels by remember { mutableStateOf(!localAi.hasInstalledModel()) }
+        val preferences = remember { getSharedPreferences("hamrah_model_settings", MODE_PRIVATE) }
+        var selectedTier by remember { mutableStateOf(ModelCatalog.tiers.firstOrNull { it.id == preferences.getString("selected_tier", "balanced") } ?: ModelCatalog.tiers[1]) }
         var downloadedBytes by remember { mutableLongStateOf(0L) }
         var totalBytes by remember { mutableLongStateOf(-1L) }
         val messages = remember {
             mutableStateListOf(ChatMessage("سلام، من همراه هستم. ابتدا بستهٔ هوش مصنوعی موردنظرت را دانلود کن.", false))
+        }
+
+        LaunchedEffect(Unit) {
+            if (localAi.hasInstalledModel()) {
+                busy = true
+                status = "مدل قبلی پیدا شد؛ در حال آماده‌سازی همراه..."
+                try {
+                    localAi.loadModel()
+                    ready = true
+                    showModels = false
+                    status = "مدل آفلاین آماده است."
+                } catch (error: Throwable) {
+                    ready = false
+                    showModels = true
+                    status = "مدل ذخیره‌شده بارگذاری نشد: ${error.message ?: "خطای ناشناخته"}"
+                } finally {
+                    busy = false
+                }
+            }
         }
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) {
@@ -137,6 +157,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                     status = "دانلود کامل شد؛ در حال بارگذاری مدل روی گوشی..."
                                     localAi.loadModel()
+                                    preferences.edit().putString("selected_tier", selectedTier.id).apply()
                                     ready = true
                                     showModels = false
                                     status = "همراه آماده است؛ از این پس مدل بدون اینترنت اجرا می‌شود."
