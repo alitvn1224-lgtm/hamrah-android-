@@ -1,10 +1,13 @@
 package com.hamrah.app
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -20,20 +23,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 
 private data class ChatMessage(val text: String, val fromUser: Boolean)
 
 class MainActivity : ComponentActivity() {
     private lateinit var localAi: LocalAiEngine
+    private lateinit var voiceEngine: VoiceConversationEngine
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         localAi = LocalAiEngine(applicationContext)
+        voiceEngine = VoiceConversationEngine(applicationContext)
         setContent { HamrahApp() }
     }
 
     override fun onDestroy() {
         if (::localAi.isInitialized) localAi.close()
+        if (::voiceEngine.isInitialized) voiceEngine.close()
         super.onDestroy()
     }
 
@@ -44,12 +51,58 @@ class MainActivity : ComponentActivity() {
         var ready by remember { mutableStateOf(false) }
         var busy by remember { mutableStateOf(false) }
         var showModels by remember { mutableStateOf(!localAi.hasInstalledModel()) }
+        var voiceReady by remember { mutableStateOf(voiceEngine.hasVoicePack()) }
+        var recording by remember { mutableStateOf(false) }
+        val stopRecording = remember { AtomicBoolean(false) }
         val preferences = remember { getSharedPreferences("hamrah_model_settings", MODE_PRIVATE) }
         var selectedTier by remember { mutableStateOf(ModelCatalog.tiers.firstOrNull { it.id == preferences.getString("selected_tier", "balanced") } ?: ModelCatalog.tiers[1]) }
         var downloadedBytes by remember { mutableLongStateOf(0L) }
         var totalBytes by remember { mutableLongStateOf(-1L) }
         val messages = remember {
             mutableStateListOf(ChatMessage("سلام، من همراه هستم. ابتدا بستهٔ هوش مصنوعی موردنظرت را دانلود کن.", false))
+        }
+
+        val startRecording: () -> Unit = {
+            stopRecording.set(false)
+            recording = true
+            busy = true
+            status = "دارم گوش می‌دهم؛ برای پایان صحبت، دکمه توقف را بزن."
+            lifecycleScope.launch {
+                try {
+                    val audio = voiceEngine.recordUntilStopped { stopRecording.get() }
+                    recording = false
+                    status = "در حال تبدیل صدای تو به متن..."
+                    val transcript = voiceEngine.transcribe(audio)
+                    check(transcript.isNotBlank()) { "گفتار واضحی تشخیص داده نشد." }
+                    messages.add(ChatMessage(transcript, true))
+                    messages.add(ChatMessage("", false))
+                    val answerIndex = messages.lastIndex
+                    val answer = StringBuilder()
+                    status = "همراه در حال فکر کردن است..."
+                    localAi.reply(transcript) { piece ->
+                        answer.append(piece)
+                        runOnUiThread {
+                            if (answerIndex < messages.size) {
+                                messages[answerIndex] = messages[answerIndex].copy(text = answer.toString())
+                            }
+                        }
+                    }
+                    status = "در حال پاسخ صوتی فارسی..."
+                    voiceEngine.speak(answer.toString())
+                    status = "پاسخ صوتی تمام شد. برای گفت‌وگوی بعدی دکمه میکروفون را بزن."
+                } catch (error: Throwable) {
+                    status = "مکالمه صوتی ناموفق بود: ${error.message ?: "خطای ناشناخته"}"
+                } finally {
+                    recording = false
+                    busy = false
+                }
+            }
+        }
+        val permissionLauncher = rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestPermission()
+        ) { granted ->
+            if (granted) startRecording()
+            else status = "برای مکالمه صوتی باید اجازه استفاده از میکروفون را بدهی."
         }
 
         LaunchedEffect(Unit) {
@@ -107,7 +160,7 @@ class MainActivity : ComponentActivity() {
 
                 if (!ready || showModels) {
                     Text("قدرت هوش مصنوعی را انتخاب کن", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color(0xFF244D42))
-                    Text("فقط مدل گفت‌وگوی انتخابی دانلود می‌شود و بعد از آن آفلاین اجرا خواهد شد. تشخیص گفتار و صدای فارسی آفلاین هنوز در مرحلهٔ توسعه‌اند.", style = MaterialTheme.typography.bodySmall, color = Color.Gray, modifier = Modifier.padding(top = 5.dp, bottom = 10.dp))
+                    Text("مدل گفت‌وگو جداگانه دریافت می‌شود. بسته مکالمه صوتی فارسی را هم می‌توانی بعد از نصب مدل دانلود کنی؛ پردازش هر دو کاملاً روی گوشی است.", style = MaterialTheme.typography.bodySmall, color = Color.Gray, modifier = Modifier.padding(top = 5.dp, bottom = 10.dp))
                     ModelCatalog.tiers.forEach { tier ->
                         Card(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp).clickable(enabled = !busy) { selectedTier = tier },
@@ -184,6 +237,58 @@ class MainActivity : ComponentActivity() {
                 } else {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         TextButton(onClick = { showModels = true }) { Text("تغییر یا ارتقای مدل") }
+                    }
+
+                    if (!voiceReady) {
+                        OutlinedButton(
+                            onClick = {
+                                lifecycleScope.launch {
+                                    busy = true
+                                    status = "در حال دریافت موتور شنیدن و صدای فارسی..."
+                                    try {
+                                        voiceEngine.downloadVoicePack { label, received, total ->
+                                            runOnUiThread {
+                                                status = if (total > 0L) {
+                                                    "$label: ${formatBytes(received)} از ${formatBytes(total)}"
+                                                } else "$label: ${formatBytes(received)} دریافت شده"
+                                            }
+                                        }
+                                        status = "بسته صوتی دریافت شد؛ در حال آماده‌سازی موتورهای صوتی..."
+                                        voiceEngine.load()
+                                        voiceReady = true
+                                        status = "مکالمه صوتی فارسی آفلاین آماده است."
+                                    } catch (error: Throwable) {
+                                        status = "نصب بسته صوتی ناموفق بود: ${error.message ?: "خطای ناشناخته"}"
+                                    } finally {
+                                        busy = false
+                                    }
+                                }
+                            },
+                            enabled = !busy,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("دانلود و آماده‌سازی مکالمه صوتی فارسی") }
+                    } else {
+                        Button(
+                            onClick = {
+                                if (recording) {
+                                    stopRecording.set(true)
+                                    status = "در حال پایان‌دادن به ضبط..."
+                                } else if (!busy) {
+                                    if (ContextCompat.checkSelfPermission(
+                                            this@MainActivity, Manifest.permission.RECORD_AUDIO
+                                        ) == PackageManager.PERMISSION_GRANTED
+                                    ) startRecording()
+                                    else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                }
+                            },
+                            enabled = !busy || recording,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (recording) Color(0xFFB54A43) else Color(0xFF356859)
+                            )
+                        ) {
+                            Text(if (recording) "پایان صحبت" else "🎙 شروع مکالمه صوتی")
+                        }
                     }
                     LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         itemsIndexed(messages) { _, msg ->
