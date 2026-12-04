@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -39,11 +40,15 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun HamrahApp() {
         var input by remember { mutableStateOf("") }
-        var status by remember { mutableStateOf("برای شروع، فایل مدل هوش مصنوعی را انتخاب کن.") }
+        var status by remember { mutableStateOf("برای شروع، یکی از بسته‌های هوش مصنوعی را انتخاب و دانلود کن.") }
         var ready by remember { mutableStateOf(false) }
         var busy by remember { mutableStateOf(false) }
+        var showModels by remember { mutableStateOf(true) }
+        var selectedTier by remember { mutableStateOf(ModelCatalog.tiers[1]) }
+        var downloadedBytes by remember { mutableLongStateOf(0L) }
+        var totalBytes by remember { mutableLongStateOf(-1L) }
         val messages = remember {
-            mutableStateListOf(ChatMessage("سلام، من همراه هستم. برای پاسخ‌گویی آفلاین ابتدا باید مدل را بارگذاری کنی.", false))
+            mutableStateListOf(ChatMessage("سلام، من همراه هستم. ابتدا بستهٔ هوش مصنوعی موردنظرت را دانلود کن.", false))
         }
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) {
@@ -53,9 +58,10 @@ class MainActivity : ComponentActivity() {
                     try {
                         contentResolver.openInputStream(uri)?.let { localAi.installModel(it) }
                             ?: error("خواندن فایل انتخاب‌شده ممکن نشد.")
-                        status = "فایل مدل ذخیره شد؛ در حال راه‌اندازی موتور روی گوشی..."
+                        status = "فایل ذخیره شد؛ در حال راه‌اندازی موتور روی گوشی..."
                         localAi.loadModel()
                         ready = true
+                        showModels = false
                         status = "موتور آفلاین آماده است."
                     } catch (error: Throwable) {
                         ready = false
@@ -78,52 +84,135 @@ class MainActivity : ComponentActivity() {
                 }
                 HorizontalDivider()
                 Text(status, style = MaterialTheme.typography.bodySmall, color = Color(0xFF455A50), modifier = Modifier.padding(vertical = 10.dp))
-                OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (ready) "انتخاب یا جایگزینی مدل" else "انتخاب فایل مدل آفلاین")
-                }
-                LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    itemsIndexed(messages) { _, msg ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = if (msg.fromUser) Arrangement.End else Arrangement.Start) {
-                            Surface(color = if (msg.fromUser) Color(0xFFDCECE4) else Color.White, shape = RoundedCornerShape(18.dp), shadowElevation = 1.dp, modifier = Modifier.widthIn(max = 300.dp)) {
-                                Text(msg.text, Modifier.padding(14.dp), color = Color(0xFF24332D))
+
+                if (!ready || showModels) {
+                    Text("قدرت هوش مصنوعی را انتخاب کن", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color(0xFF244D42))
+                    Text("فقط فایل‌های نسخهٔ انتخابی دانلود می‌شوند. پس از دانلود، استفاده از مدل بدون اینترنت انجام می‌شود.", style = MaterialTheme.typography.bodySmall, color = Color.Gray, modifier = Modifier.padding(top = 5.dp, bottom = 10.dp))
+                    ModelCatalog.tiers.forEach { tier ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp).clickable(enabled = !busy) { selectedTier = tier },
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = if (selectedTier.id == tier.id) Color(0xFFE2F0E8) else Color.White),
+                            border = if (selectedTier.id == tier.id) androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF4C8A6C)) else null
+                        ) {
+                            Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                RadioButton(selected = selectedTier.id == tier.id, onClick = { selectedTier = tier }, enabled = !busy)
+                                Column(Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(tier.title, fontWeight = FontWeight.Bold, color = Color(0xFF244D42))
+                                        if (tier.recommended) Text("پیشنهادی", color = Color(0xFF397653), style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    Text(tier.modelName, style = MaterialTheme.typography.bodySmall)
+                                    Text(tier.subtitle, style = MaterialTheme.typography.labelMedium, color = Color(0xFF397653))
+                                    Text(tier.description, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                                }
                             }
                         }
                     }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = input, onValueChange = { input = it }, modifier = Modifier.weight(1f), placeholder = { Text("پیامت را بنویس...") }, shape = RoundedCornerShape(24.dp), maxLines = 4, enabled = ready && !busy)
+                    if (selectedTier.id == "powerful") {
+                        Text("توجه: مدل قدرتمند به چند گیگابایت فضای خالی و RAM زیاد نیاز دارد و روی بسیاری از گوشی‌ها ممکن است روان اجرا نشود.", color = Color(0xFF9A5A18), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 6.dp))
+                    }
+                    if (busy && downloadedBytes > 0L) {
+                        if (totalBytes > 0L) {
+                            LinearProgressIndicator(progress = (downloadedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f), modifier = Modifier.fillMaxWidth())
+                            Text("${formatBytes(downloadedBytes)} از ${formatBytes(totalBytes)}", style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+                        } else {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            Text("${formatBytes(downloadedBytes)} دریافت شده", style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+                        }
+                    }
                     Button(
                         onClick = {
-                            val prompt = input.trim()
-                            if (prompt.isNotEmpty() && ready && !busy) {
-                                messages.add(ChatMessage(prompt, true))
-                                input = ""
+                            lifecycleScope.launch {
                                 busy = true
-                                messages.add(ChatMessage("", false))
-                                val answerIndex = messages.lastIndex
-                                lifecycleScope.launch {
-                                    try {
-                                        localAi.reply(prompt) { piece ->
-                                            runOnUiThread {
-                                                val current = messages[answerIndex]
-                                                messages[answerIndex] = current.copy(text = current.text + piece)
-                                            }
+                                downloadedBytes = 0L
+                                totalBytes = -1L
+                                status = "در حال دریافت ${selectedTier.modelName}..."
+                                try {
+                                    localAi.downloadModel(selectedTier) { downloaded, total ->
+                                        runOnUiThread {
+                                            downloadedBytes = downloaded
+                                            totalBytes = total
                                         }
-                                    } catch (error: Throwable) {
-                                        messages[answerIndex] = ChatMessage("خطا در پاسخ‌گویی: ${error.message ?: "نامشخص"}", false)
-                                    } finally {
-                                        busy = false
                                     }
+                                    status = "دانلود کامل شد؛ در حال بارگذاری مدل روی گوشی..."
+                                    localAi.loadModel()
+                                    ready = true
+                                    showModels = false
+                                    status = "همراه آماده است؛ از این پس مدل بدون اینترنت اجرا می‌شود."
+                                    messages.add(ChatMessage("مدل ${selectedTier.title} نصب و آماده شد. حالا می‌توانی آفلاین با من گفتگو کنی.", false))
+                                } catch (error: Throwable) {
+                                    status = "دانلود یا بارگذاری ناموفق: ${error.message ?: "خطای ناشناخته"}"
+                                } finally {
+                                    busy = false
                                 }
                             }
                         },
-                        enabled = ready && !busy && input.isNotBlank(),
-                        shape = RoundedCornerShape(24.dp),
-                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp)
-                    ) { Text("ارسال") }
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Text(if (busy) "لطفاً صبر کن..." else "دانلود نسخهٔ ${selectedTier.title}")
+                    }
+                    OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                        Text("انتخاب فایل GGUF از گوشی")
+                    }
+                    if (ready) {
+                        TextButton(onClick = { showModels = false }) { Text("بازگشت به گفتگو") }
+                    }
+                } else {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = { showModels = true }) { Text("تغییر یا ارتقای مدل") }
+                    }
+                    LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        itemsIndexed(messages) { _, msg ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = if (msg.fromUser) Arrangement.End else Arrangement.Start) {
+                                Surface(color = if (msg.fromUser) Color(0xFFDCECE4) else Color.White, shape = RoundedCornerShape(18.dp), shadowElevation = 1.dp, modifier = Modifier.widthIn(max = 300.dp)) {
+                                    Text(msg.text, Modifier.padding(14.dp), color = Color(0xFF24332D))
+                                }
+                            }
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(value = input, onValueChange = { input = it }, modifier = Modifier.weight(1f), placeholder = { Text("پیامت را بنویس...") }, shape = RoundedCornerShape(24.dp), maxLines = 4, enabled = ready && !busy)
+                        Button(
+                            onClick = {
+                                val prompt = input.trim()
+                                if (prompt.isNotEmpty() && ready && !busy) {
+                                    messages.add(ChatMessage(prompt, true))
+                                    input = ""
+                                    busy = true
+                                    messages.add(ChatMessage("", false))
+                                    val answerIndex = messages.lastIndex
+                                    lifecycleScope.launch {
+                                        try {
+                                            localAi.reply(prompt) { piece ->
+                                                runOnUiThread {
+                                                    val current = messages[answerIndex]
+                                                    messages[answerIndex] = current.copy(text = current.text + piece)
+                                                }
+                                            }
+                                        } catch (error: Throwable) {
+                                            messages[answerIndex] = ChatMessage("خطا در پاسخ‌گویی: ${error.message ?: "نامشخص"}", false)
+                                        } finally {
+                                            busy = false
+                                        }
+                                    }
+                                }
+                            },
+                            enabled = ready && !busy && input.isNotBlank(),
+                            shape = RoundedCornerShape(24.dp),
+                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp)
+                        ) { Text("ارسال") }
+                    }
+                    Text("پردازش محلی • مدل روی حافظه گوشی", style = MaterialTheme.typography.labelSmall, color = Color.Gray, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp))
                 }
-                Text("پردازش محلی • مدل روی حافظه گوشی", style = MaterialTheme.typography.labelSmall, color = Color.Gray, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp))
             }
         }
+    }
+
+    private fun formatBytes(bytes: Long): String {
+        if (bytes < 1_000_000_000L) return "${"%.0f".format(bytes / 1_000_000.0)} مگابایت"
+        return "${"%.2f".format(bytes / 1_000_000_000.0)} گیگابایت"
     }
 }
