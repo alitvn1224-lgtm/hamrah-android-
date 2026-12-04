@@ -187,15 +187,26 @@ class VoiceConversationEngine(context: Context) {
             )
             check(audio.state == AudioRecord.STATE_INITIALIZED) { audio.release(); "راه‌اندازی میکروفون ناموفق بود." }
             recorder = audio
-            val captured = ArrayList<Float>(sampleRate * 8)
+            var captured = FloatArray(sampleRate * 8)
+            var capturedSize = 0
             val buffer = ShortArray(minBytes / 2)
             try {
                 audio.startRecording()
                 while (!shouldStop()) {
                     val count = audio.read(buffer, 0, buffer.size)
                     if (count > 0) {
-                        for (i in 0 until count) captured.add(buffer[i] / 32768.0f)
-                        check(captured.size <= sampleRate * 120) { "ضبط به سقف دو دقیقه رسید؛ دوباره شروع کن." }
+                        check(capturedSize + count <= sampleRate * 120) {
+                            "ضبط به سقف دو دقیقه رسید؛ دوباره شروع کن."
+                        }
+                        if (capturedSize + count > captured.size) {
+                            captured = captured.copyOf(
+                                minOf(sampleRate * 120, maxOf(captured.size * 2, capturedSize + count))
+                            )
+                        }
+                        for (i in 0 until count) {
+                            captured[capturedSize + i] = buffer[i] / 32768.0f
+                        }
+                        capturedSize += count
                     } else if (count < 0) {
                         error("خواندن میکروفون متوقف شد.")
                     }
@@ -205,8 +216,8 @@ class VoiceConversationEngine(context: Context) {
                 audio.release()
                 recorder = null
             }
-            check(captured.size > sampleRate / 4) { "صدایی دریافت نشد؛ دوباره تلاش کن." }
-            captured.toFloatArray()
+            check(capturedSize > sampleRate / 4) { "صدایی دریافت نشد؛ دوباره تلاش کن." }
+            captured.copyOf(capturedSize)
         }
 
     suspend fun transcribe(samples: FloatArray): String = withContext(Dispatchers.Default) {
