@@ -56,9 +56,9 @@ class VoiceConversationEngine(context: Context) {
                 Triple("صدای فارسی", "https://huggingface.co/csukuangfj/vits-piper-fa_IR-gyro-medium/resolve/1ebba162a6721b2b497ed2d80b6b498b0087a79e/fa_IR-gyro-medium.onnx", ttsModel),
                 Triple("توکن‌های صدای فارسی", "https://huggingface.co/csukuangfj/vits-piper-fa_IR-gyro-medium/resolve/1ebba162a6721b2b497ed2d80b6b498b0087a79e/tokens.txt", ttsTokens)
             )
-            val required = 230_000_000L
+            val required = 350_000_000L
             check(StatFs(root.absolutePath).availableBytes > required) {
-                "برای بسته صوتی حدود ۲۳۰ مگابایت فضای خالی لازم است."
+                "برای بسته صوتی حدود ۳۵۰ مگابایت فضای خالی لازم است."
             }
             files.forEach { (label, url, target) ->
                 target.parentFile?.mkdirs()
