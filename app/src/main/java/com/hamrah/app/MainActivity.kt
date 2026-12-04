@@ -87,7 +87,7 @@ class MainActivity : ComponentActivity() {
 
                 if (!ready || showModels) {
                     Text("قدرت هوش مصنوعی را انتخاب کن", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color(0xFF244D42))
-                    Text("فقط فایل‌های نسخهٔ انتخابی دانلود می‌شوند. پس از دانلود، استفاده از مدل بدون اینترنت انجام می‌شود.", style = MaterialTheme.typography.bodySmall, color = Color.Gray, modifier = Modifier.padding(top = 5.dp, bottom = 10.dp))
+                    Text("فقط مدل گفت‌وگوی انتخابی دانلود می‌شود و بعد از آن آفلاین اجرا خواهد شد. تشخیص گفتار و صدای فارسی آفلاین هنوز در مرحلهٔ توسعه‌اند.", style = MaterialTheme.typography.bodySmall, color = Color.Gray, modifier = Modifier.padding(top = 5.dp, bottom = 10.dp))
                     ModelCatalog.tiers.forEach { tier ->
                         Card(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp).clickable(enabled = !busy) { selectedTier = tier },
