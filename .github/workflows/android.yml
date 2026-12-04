@@ -5,6 +5,7 @@ on:
       - main
       - feature/litertlm-offline-engine
       - feature/llama-cpp-api26-engine
+      - feature/model-tier-first-run-download
   pull_request:
     branches: [ main ]
   workflow_dispatch:
