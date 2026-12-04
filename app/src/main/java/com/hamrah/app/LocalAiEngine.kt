@@ -13,8 +13,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * Owns the LiteRT-LM Engine and its multi-turn Conversation.
- * Model files stay in app-private storage and are never bundled in the APK.
+ * Local LiteRT-LM engine. Model files are stored in app-private storage.
  */
 class LocalAiEngine(context: Context) {
     private val modelDirectory = File(context.filesDir, "models").apply { mkdirs() }
@@ -36,6 +35,22 @@ class LocalAiEngine(context: Context) {
         }
     }
 
+    private fun newConversation(activeEngine: Engine): Conversation {
+        val config = ConversationConfig(
+            systemInstruction = Contents.of(
+                "نام تو در تمام شرایط فقط «همراه» است. تو کیانفر، کیان، یا هیچ نام دیگری نیستی. " +
+                "اگر کاربر درباره هویت یا نام خودت پرسید، فقط پاسخ بده: «من همراه هستم، دستیار هوش مصنوعی شما.» " +
+                "اگر پرسید چرا این نام را داری، فقط بگو: «نام همراه را سازنده برنامه برای من انتخاب کرده است.» " +
+                "برای نام خودت یا دلیل آن هیچ معنی، ریشه شناسی یا داستانی اختراع نکن. " +
+                "با کاربر فارسی روان و طبیعی صحبت کن. پاسخ کوتاه، دقیق و مرتبط باشد. " +
+                "هرگز یک کلمه یا جمله را پشت سر هم تکرار نکن. اگر مطمئن نیستی، صادقانه بگو."
+            ),
+            samplerConfig = SamplerConfig(topK = 40, topP = 0.8, temperature = 0.15),
+            maxOutputToken = 160
+        )
+        return activeEngine.createConversation(config)
+    }
+
     suspend fun loadModel(): Boolean = withContext(Dispatchers.IO) {
         close()
         val model = File(modelDirectory, "hamrah-model.litertlm")
@@ -43,26 +58,7 @@ class LocalAiEngine(context: Context) {
         val candidate = Engine(EngineConfig(modelPath = model.absolutePath))
         try {
             candidate.initialize()
-            val config = ConversationConfig(
-                systemInstruction = Contents.of(
-                    "تو دستیار هوش مصنوعی این برنامه هستی و نام ثابت تو فقط «همراه» است. " +
-                    "اگر کاربر پرسید تو کیستی یا اسمت چیست، دقیقاً بگو «من همراه هستم، دستیار هوش مصنوعی شما». " +
-                    "هرگز نام دیگری برای خودت نساز یا انتخاب نکن و ادعا نکن نام دیگری داری. " +
-                    "اگر درباره دلیل انتخاب نام پرسیدند، بگو نام همراه از طرف سازنده برای دستیار برنامه تعیین شده است؛ " +
-                    "برای آن ریشه‌شناسی، معنی یا داستان ساختگی نساز. " +
-                    "همیشه به فارسی روان پاسخ بده، مگر اینکه کاربر زبان دیگری بخواهد. " +
-                    "پاسخ را مستقیم، کوتاه و مرتبط با سؤال بنویس. " +
-                    "از تکرار جمله یا عبارت، مخصوصاً تکرار پیاپی «من»، خودداری کن. " +
-                    "اگر پاسخ را نمی‌دانی، صادقانه بگو. اطلاعات و جزئیات را جعل نکن."
-                ),
-                samplerConfig = SamplerConfig(
-                    topK = 40,
-                    topP = 0.85,
-                    temperature = 0.2
-                ),
-                maxOutputToken = 256
-            )
-            val chat = candidate.createConversation(config)
+            val chat = newConversation(candidate)
             engine = candidate
             conversation = chat
             true
@@ -72,34 +68,50 @@ class LocalAiEngine(context: Context) {
         }
     }
 
+    private fun isIdentityQuestion(prompt: String): Boolean {
+        val p = prompt.replace('ي', 'ی').replace('ك', 'ک').trim()
+        return Regex(
+            "(تو\\s*کی\\s*هستی|اسمت\\s*(چیه|چیست)|اسم\\s*تو\\s*(چیه|چیست)|نامت\\s*(چیه|چیست)|خودت\\s*رو\\s*معرفی\\s*کن|خودتو\\s*معرفی\\s*کن|تو\\s*چه\\s*اسمی\\s*داری)"
+        ).containsMatchIn(p)
+    }
+
+    private fun cleanGeneratedText(raw: String): String {
+        var text = raw
+            .replace(Regex("<\\|.*?\\|>"), "")
+            .replace(Regex("\\n{3,}"), "\\n\\n")
+            .trim()
+
+        // If the model claims a different personal name for itself, replace that claim.
+        val wrongSelfName = Regex("(?i)من\\s+([\\p{L}‌-]{2,24})\\s+هستم")
+        val match = wrongSelfName.find(text)
+        if (match != null && match.groupValues[1] !in setOf("همراه", "آماده", "خوشحال", "مطمئن", "متوجه")) {
+            text = text.replaceRange(match.range, "من همراه هستم")
+        }
+
+        // Remove obvious repeated word/phrase loops from the final answer.
+        text = text.replace(Regex("([\\p{L}‌]{1,24})([،, ]+\\1){2,}"), "$1")
+        text = text.replace(Regex("(.{3,80}?)(?:\\s*\\1){2,}", RegexOption.DOT_MATCHES_ALL), "$1")
+        return text.trim()
+    }
+
     suspend fun reply(prompt: String, onText: (String) -> Unit) = withContext(Dispatchers.IO) {
-        val active = conversation ?: error("ابتدا باید مدل هوش مصنوعی را بارگذاری کنی.")
-        val identityQuestion = Regex(
-            "(تو کی هستی|اسمت چیه|اسم تو چیه|نامت چیه|خودت رو معرفی کن|خودتو معرفی کن)"
-        )
-        if (identityQuestion.containsMatchIn(prompt.trim())) {
+        var active = conversation ?: error("ابتدا باید مدل هوش مصنوعی را بارگذاری کنی.")
+        if (isIdentityQuestion(prompt)) {
             onText("من همراه هستم، دستیار هوش مصنوعی شما.")
             return@withContext
         }
 
-        var generated = ""
-        var repetitionDetected = false
+        // Buffer the full answer: never stream unfiltered or repetitive tokens to the UI.
+        val raw = StringBuilder()
         active.sendMessageAsync(prompt).collect { piece ->
-            if (!repetitionDetected) {
-                val next = generated + piece.toString()
-                val repeatedPattern = Regex("(.{2,32})\\1{3,}", RegexOption.DOT_MATCHES_ALL)
-                    .find(next)
-                if (repeatedPattern != null) {
-                    val safeText = next.substring(0, repeatedPattern.range.first)
-                    if (safeText.length > generated.length) {
-                        onText(safeText.substring(generated.length))
-                    }
-                    repetitionDetected = true
-                } else {
-                    onText(piece.toString())
-                    generated = next
-                }
-            }
+            raw.append(piece.toString())
+        }
+
+        val answer = cleanGeneratedText(raw.toString())
+        if (answer.isBlank()) {
+            onText("ببخشید، نتوانستم پاسخ قابل اعتمادی تولید کنم. لطفاً سؤال را کوتاه‌تر بپرس.")
+        } else {
+            onText(answer)
         }
     }
 
