@@ -1,6 +1,7 @@
 package com.hamrah.app
 
 import android.content.Context
+import android.os.StatFs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -31,6 +32,11 @@ class LocalAiEngine(context: Context) {
     ) = withContext(Dispatchers.IO) {
         val target = File(modelDirectory, "hamrah-model.gguf")
         val temporary = File(modelDirectory, "hamrah-model.gguf.part")
+        val availableBytes = StatFs(modelDirectory.absolutePath).availableBytes
+        val requiredBytes = (tier.downloadBytes * 1.10).toLong() + target.length() + 64_000_000L
+        check(availableBytes >= requiredBytes) {
+            "فضای خالی کافی نیست. حدود ${(requiredBytes / 1_000_000_000.0)} گیگابایت فضای آزاد لازم است."
+        }
         val connection = (URL(tier.downloadUrl).openConnection() as HttpURLConnection).apply {
             connectTimeout = 30_000
             readTimeout = 60_000
